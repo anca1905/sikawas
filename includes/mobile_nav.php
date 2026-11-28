@@ -106,3 +106,4 @@ $page = basename($_SERVER['PHP_SELF']);
         });
     });
 </script>
+<script src="<?= BASE_URL ?>assets/js/offline-engine.js"></script>

@@ -35,6 +35,9 @@ $flash = getFlash();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
     <title>Riwayat Laporan — SIKAWAS</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1a7a3f">
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/style.css">
@@ -52,7 +55,11 @@ $flash = getFlash();
                         <p>Semua laporan yang pernah Anda buat</p>
         </div>
     </div>
-    <div class="topbar-actions">
+    <div class="topbar-actions" style="display:flex;align-items:center;gap:8px">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="SikawasOffline.openOfflineReportsModal()" style="display:inline-flex;align-items:center;gap:6px" title="Lihat antrean laporan offline">
+            <i class="fas fa-inbox"></i> <span>Draft Offline</span>
+            <span class="offline-count-badge" style="display:none;background:#f59e0b;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700">0</span>
+        </button>
         <a href="buat_laporan.php" class="btn btn-primary"><i class="fas fa-plus"></i> <span>Buat Laporan</span></a>
     </div>
 </div>

@@ -23,6 +23,9 @@ $totalSelesai = count(array_filter($laporanKejadian, fn($l) => $l['status'] === 
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
     <title>SIKAWAS — Sistem Informasi Pelaporan Kejahatan Lingkungan di Kawasan Hutan</title>
     <meta name="description" content="Platform resmi pelaporan kejahatan lingkungan di kawasan hutan Indonesia">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1a7a3f">
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -1523,6 +1526,15 @@ $totalSelesai = count(array_filter($laporanKejadian, fn($l) => $l['status'] === 
             if (emptyNotice) {
                 emptyNotice.style.display = (visibleCount === 0) ? 'block' : 'none';
             }
+        }
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('SIKAWAS SW registered:', reg.scope))
+                    .catch(err => console.log('SIKAWAS SW reg failed:', err));
+            });
         }
     </script>
 </body>

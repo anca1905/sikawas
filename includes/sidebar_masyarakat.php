@@ -39,6 +39,10 @@ $fotoUser = getAuthUserFoto();
         <a href="<?= BASE_URL ?>pages/masyarakat/riwayat_laporan.php" class="nav-item <?= $currentPage === 'riwayat_laporan.php' ? 'active' : '' ?>">
             <i class="fas fa-history"></i> Riwayat Laporan
         </a>
+        <a href="javascript:void(0)" onclick="SikawasOffline.openOfflineReportsModal()" class="nav-item">
+            <i class="fas fa-inbox"></i> Draft Offline
+            <span class="offline-count-badge" style="display:none;background:#f59e0b;color:#fff;border-radius:10px;padding:2px 7px;font-size:10px;font-weight:700;margin-left:auto">0</span>
+        </a>
         <a href="<?= BASE_URL ?>pages/masyarakat/profil.php" class="nav-item <?= $currentPage === 'profil.php' ? 'active' : '' ?>">
             <i class="fas fa-user"></i> Profil Saya
         </a>

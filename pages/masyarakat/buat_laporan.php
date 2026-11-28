@@ -88,6 +88,11 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
     <title>Buat Laporan — SIKAWAS</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1a7a3f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
@@ -185,7 +190,11 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
                         <p>Laporkan kejahatan lingkungan yang Anda temukan</p>
                     </div>
                 </div>
-                <div class="topbar-actions">
+                <div class="topbar-actions" style="display:flex;align-items:center;gap:8px">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="SikawasOffline.openOfflineReportsModal()" style="display:inline-flex;align-items:center;gap:6px" title="Lihat antrean laporan offline">
+                        <i class="fas fa-inbox"></i> <span>Draft Offline</span>
+                        <span class="offline-count-badge" style="display:none;background:#f59e0b;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700">0</span>
+                    </button>
                     <a href="riwayat_laporan.php" class="btn btn-secondary btn-sm"><i class="fas fa-history"></i> <span>Riwayat</span></a>
                 </div>
             </div>
@@ -195,9 +204,18 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
                     <i class="fas fa-exclamation-triangle" style="font-size:16px;margin-top:2px;flex-shrink:0"></i>
                     <div><strong>Pencegahan Laporan Ganda:</strong> Sebelum mengirim, pastikan informasi di lokasi Anda belum pernah dilaporkan sebelumnya. Anda dapat memeriksa <a href="../../index.php#laporan-kejadian" target="_blank" style="color:#b45309;font-weight:700;text-decoration:underline">Daftar Laporan yang Telah Masuk (Foto, Lokasi, Tanggal)</a> agar tidak membuat laporan berulang.</div>
                 </div>
+                <!-- Banner Mode Offline -->
+                <div id="offlineNoticeBanner" class="alert alert-warning" style="display:none;background:#fffbeb;border-color:#fde68a;color:#92400e;align-items:flex-start;gap:10px;margin-bottom:14px">
+                    <i class="fas fa-plane-slash" style="font-size:18px;margin-top:2px;flex-shrink:0"></i>
+                    <div>
+                        <strong>Mode Offline Aktif (Di Luar Jangkauan Sinyal):</strong>
+                        Anda tetap dapat mengisi formulir dan melampirkan foto laporan. Sistem akan menyimpannya secara aman di memori perangkat ini dan <strong>otomatis mengirimkannya ke database</strong> segera setelah perangkat Anda kembali mendapatkan koneksi internet.
+                    </div>
+                </div>
+
                 <div class="alert alert-info"><i class="fas fa-info-circle"></i> Isi formulir di bawah ini dengan lengkap dan akurat. Laporan Anda akan diverifikasi oleh Admin sebelum ditindaklanjuti.</div>
 
-                <form method="POST" enctype="multipart/form-data" id="formBuatLaporan" onsubmit="return validateLokasiKolaka(event)">
+                <form method="POST" enctype="multipart/form-data" id="formBuatLaporan" data-user-id="<?= $uid ?>" onsubmit="return handleLaporanSubmit(event)">
                     <div class="laporan-grid">
                         <!-- Kiri: Informasi Laporan -->
                         <div>
@@ -703,6 +721,158 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
         const initLng = parseFloat(document.getElementById('longitude').value);
         if (!isNaN(initLat) && !isNaN(initLng)) {
             setTitikKejadian(initLat, initLng, 14);
+        }
+
+        // Deteksi status koneksi untuk menampilkan banner offline di halaman
+        function checkOfflineBanner() {
+            const banner = document.getElementById('offlineNoticeBanner');
+            if (banner) {
+                banner.style.display = navigator.onLine ? 'none' : 'flex';
+            }
+        }
+        window.addEventListener('online', checkOfflineBanner);
+        window.addEventListener('offline', checkOfflineBanner);
+        document.addEventListener('DOMContentLoaded', checkOfflineBanner);
+
+        // Submit Handler yang mendukung Mode Offline
+        async function handleLaporanSubmit(e) {
+            // Jalankan validasi koordinat Kolaka
+            if (!validateLokasiKolaka(e)) {
+                return false;
+            }
+
+            // Jika sedang ONLINE, submit normal via POST ke PHP
+            if (navigator.onLine) {
+                return true;
+            }
+
+            // JIKA SEDANG OFFLINE (DI DALAM HUTAN TANPA SINYAL):
+            e.preventDefault();
+
+            const form = document.getElementById('formBuatLaporan');
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalBtnHtml = submitBtn.innerHTML;
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan ke HP...';
+
+            try {
+                const userId = form.getAttribute('data-user-id') || '<?= $uid ?>';
+
+                const selectJenis = document.getElementById('selectJenis');
+                const namaJenis = selectJenis.options[selectJenis.selectedIndex]?.text || '';
+
+                const selectHutan = document.getElementById('selectHutan');
+                const namaHutan = selectHutan.options[selectHutan.selectedIndex]?.text || '';
+                const hutanManual = document.getElementById('hutan_manual')?.value.trim() || '';
+
+                const fotoInput = document.getElementById('fotoInput');
+                const fotoFile = (fotoInput && fotoInput.files.length > 0) ? fotoInput.files[0] : null;
+
+                let fotoBase64 = null;
+                let fotoName = null;
+                let fotoType = null;
+
+                if (fotoFile) {
+                    fotoName = fotoFile.name;
+                    fotoType = fotoFile.type;
+                    fotoBase64 = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = () => reject(new Error('Gagal membaca file foto'));
+                        reader.readAsDataURL(fotoFile);
+                    });
+                }
+
+                const offlineData = {
+                    id_user: userId,
+                    tanggal_lapor: form.elements['tanggal_lapor'].value,
+                    id_jenis: form.elements['id_jenis'].value,
+                    nama_jenis: namaJenis,
+                    id_hutan: form.elements['id_hutan'].value,
+                    hutan_manual: hutanManual,
+                    nama_hutan: namaHutan,
+                    lokasi: form.elements['lokasi'].value,
+                    latitude: form.elements['latitude'].value,
+                    longitude: form.elements['longitude'].value,
+                    deskripsi: form.elements['deskripsi'].value,
+                    foto_base64: fotoBase64,
+                    foto_name: fotoName,
+                    foto_type: fotoType
+                };
+
+                await SikawasOffline.saveReport(offlineData);
+
+                // Tampilkan Modal Sukses Tersimpan Offline
+                showModalOfflineSaved();
+
+                // Reset Form
+                form.reset();
+                removeFoto();
+                document.getElementById('latitude').value = '';
+                document.getElementById('longitude').value = '';
+                if (marker) {
+                    map.removeLayer(marker);
+                    marker = null;
+                }
+
+            } catch (err) {
+                console.error('Error simpan offline:', err);
+                alert('Terjadi kesalahan saat menyimpan laporan offline: ' + err.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnHtml;
+            }
+
+            return false;
+        }
+
+        // Modal konfirmasi saat laporan tersimpan offline di memori HP
+        function showModalOfflineSaved() {
+            let modal = document.getElementById('modalSavedOffline');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'modalSavedOffline';
+                modal.style.cssText = `
+                    position: fixed;
+                    top: 0; left: 0; right: 0; bottom: 0;
+                    background: rgba(15, 23, 42, 0.7);
+                    backdrop-filter: blur(4px);
+                    z-index: 9999999;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 16px;
+                `;
+                document.body.appendChild(modal);
+            }
+
+            modal.innerHTML = `
+                <div style="background:#ffffff;border-radius:18px;max-width:440px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25)">
+                    <div style="width:70px;height:70px;background:#dcfce7;color:#16a34a;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:32px;margin-bottom:16px">
+                        <i class="fas fa-check"></i>
+                    </div>
+                    <span style="background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:20px;display:inline-block;margin-bottom:8px">
+                        <i class="fas fa-save"></i> TERSIMPAN DI HP (OFFLINE)
+                    </span>
+                    <h3 style="margin:0 0 10px 0;font-size:18px;color:#0f172a">Laporan Berhasil Diamankan!</h3>
+                    <p style="font-size:13.5px;color:#64748b;line-height:1.55;margin-bottom:20px">
+                        Karena saat ini perangkat Anda berada di luar jangkauan sinyal internet, laporan dan foto bukti telah disimpan dengan aman di memori HP Anda.
+                        <br><br>
+                        <strong>Kapan laporan dikirim?</strong><br>
+                        Begitu Anda kembali mendapatkan koneksi internet (4G/Wi-Fi), sistem SIKAWAS akan <strong>otomatis mengirimkannya</strong> ke server database tanpa Anda perlu mengetik ulang!
+                    </p>
+                    <div style="display:flex;flex-direction:column;gap:8px">
+                        <button onclick="document.getElementById('modalSavedOffline').style.display='none';SikawasOffline.openOfflineReportsModal()" style="background:#1a7a3f;color:#fff;border:none;padding:11px 16px;border-radius:10px;font-size:13.5px;font-weight:600;cursor:pointer">
+                            <i class="fas fa-folder-open"></i> Lihat Antrean Laporan Offline
+                        </button>
+                        <button onclick="document.getElementById('modalSavedOffline').style.display='none'" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer">
+                            Tutup & Buat Laporan Lain
+                        </button>
+                    </div>
+                </div>
+            `;
+            modal.style.display = 'flex';
         }
     </script>
 
