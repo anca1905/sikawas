@@ -48,6 +48,9 @@ $fotoUser = getAuthUserFoto();
         </a>
 
         <div class="nav-section-title">Sistem</div>
+        <a href="javascript:void(0)" onclick="SikawasOffline.promptInstall()" class="nav-item" style="color:#10b981">
+            <i class="fas fa-download"></i> Pasang Aplikasi
+        </a>
         <a href="<?= BASE_URL ?>logout.php" class="nav-item logout">
             <i class="fas fa-sign-out-alt"></i> Keluar Sistem
         </a>

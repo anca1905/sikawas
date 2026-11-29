@@ -440,10 +440,216 @@ const SikawasOffline = (function () {
         }
     }
 
+    // 11. PWA Installation Handler & Interactive Guide
+    let deferredInstallPrompt = null;
+    const isAppStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    function setupInstallPrompt() {
+        // Jika sudah berjalan dalam mode aplikasi ter-install, tidak perlu tampilkan banner
+        if (isAppStandalone) {
+            console.log('[PWA] Berjalan dalam mode standalone (Aplikasi Ter-install).');
+            return;
+        }
+
+        // Tangkap event sebelum install browser
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            console.log('[PWA] beforeinstallprompt terdeteksi.');
+            showInstallBanner();
+            document.querySelectorAll('.btn-install-pwa').forEach(el => el.style.display = 'inline-flex');
+        });
+
+        // Event saat aplikasi sukses terpasang
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            hideInstallBanner();
+            showToast('🎉 Aplikasi SIKAWAS berhasil dipasang di layar utama HP Anda!', 'success', 6000);
+        });
+
+        // Tampilkan banner di awal jika belum ditutup di sesi ini
+        setTimeout(() => {
+            if (!sessionStorage.getItem('sikawas_install_dismissed')) {
+                showInstallBanner();
+            }
+        }, 2000);
+    }
+
+    function showInstallBanner() {
+        if (isAppStandalone || sessionStorage.getItem('sikawas_install_dismissed')) return;
+
+        let banner = document.getElementById('pwaInstallFloatingBanner');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'pwaInstallFloatingBanner';
+            banner.style.cssText = `
+                position: fixed;
+                bottom: 80px;
+                left: 14px;
+                right: 14px;
+                max-width: 480px;
+                margin: 0 auto;
+                background: linear-gradient(135deg, #064e3b 0%, #1a7a3f 100%);
+                color: #ffffff;
+                padding: 12px 14px;
+                border-radius: 14px;
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
+                z-index: 999980;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                animation: slideUpPwa 0.4s ease;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+            `;
+
+            banner.innerHTML = `
+                <div style="width:42px;height:42px;border-radius:10px;background:#ffffff;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,0.2)">
+                    🌿
+                </div>
+                <div style="flex:1;min-width:0">
+                    <div style="font-weight:700;font-size:13.5px;color:#ffffff;line-height:1.2;margin-bottom:2px">Pasang Aplikasi SIKAWAS</div>
+                    <div style="font-size:11.5px;color:#d1fae5;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Buka instan di HP & bisa lapor tanpa sinyal</div>
+                </div>
+                <button onclick="SikawasOffline.promptInstall()" style="background:#f59e0b;color:#1e293b;border:none;padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.15)">
+                    <i class="fas fa-download"></i> Install
+                </button>
+                <button onclick="SikawasOffline.dismissInstallBanner()" style="background:none;border:none;color:#ffffff;opacity:0.75;font-size:18px;cursor:pointer;padding:4px;line-height:1" title="Tutup">
+                    ✕
+                </button>
+            `;
+
+            // Tambahkan CSS animasi jika belum ada
+            if (!document.getElementById('pwaKeyframeStyle')) {
+                const style = document.createElement('style');
+                style.id = 'pwaKeyframeStyle';
+                style.textContent = `
+                    @keyframes slideUpPwa {
+                        from { transform: translateY(50px); opacity: 0; }
+                        to { transform: translateY(0); opacity: 1; }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+
+            document.body.appendChild(banner);
+        }
+    }
+
+    function hideInstallBanner() {
+        const banner = document.getElementById('pwaInstallFloatingBanner');
+        if (banner) {
+            banner.style.transition = 'all 0.3s ease';
+            banner.style.opacity = '0';
+            banner.style.transform = 'translateY(30px)';
+            setTimeout(() => banner.remove(), 300);
+        }
+    }
+
+    function dismissInstallBanner() {
+        sessionStorage.setItem('sikawas_install_dismissed', '1');
+        hideInstallBanner();
+    }
+
+    // Memicu prompt instalasi asli browser atau menampilkan panduan interaktif
+    async function promptInstall() {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice.outcome === 'accepted') {
+                console.log('[PWA] Pengguna menyetujui instalasi.');
+                hideInstallBanner();
+            }
+            deferredInstallPrompt = null;
+        } else {
+            showInstallGuideModal();
+        }
+    }
+
+    // Modal Panduan Lengkap Instalasi di Android & iPhone (iOS)
+    function showInstallGuideModal() {
+        let modal = document.getElementById('modalPwaInstallGuide');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'modalPwaInstallGuide';
+            modal.style.cssText = `
+                position: fixed;
+                top: 0; left: 0; right: 0; bottom: 0;
+                background: rgba(15, 23, 42, 0.75);
+                backdrop-filter: blur(4px);
+                z-index: 9999999;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 16px;
+            `;
+            document.body.appendChild(modal);
+        }
+
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+        modal.innerHTML = `
+            <div style="background:#ffffff;border-radius:18px;max-width:440px;width:100%;overflow:hidden;box-shadow:0 25px 50px -12px rgba(0,0,0,0.3);animation:fadeIn 0.3s ease">
+                <div style="background:linear-gradient(135deg,#064e3b,#1a7a3f);color:#fff;padding:20px;text-align:center">
+                    <div style="width:58px;height:58px;background:#ffffff;border-radius:14px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:30px;box-shadow:0 4px 10px rgba(0,0,0,0.15)">
+                        🌿
+                    </div>
+                    <h3 style="margin:0 0 4px 0;font-size:18px;font-weight:700">Pasang Aplikasi SIKAWAS</h3>
+                    <p style="margin:0;font-size:12.5px;color:#d1fae5">Aplikasi akan terpasang di layar utama HP Anda</p>
+                </div>
+
+                <div style="padding:20px;max-height:60vh;overflow-y:auto">
+                    ${isIOS ? `
+                        <!-- Panduan iOS (iPhone / iPad) -->
+                        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:12px">
+                            <strong style="color:#0f172a;font-size:13px;display:block;margin-bottom:8px">
+                                <i class="fab fa-apple" style="font-size:16px;color:#334155;margin-right:4px"></i> Petunjuk untuk Pengguna iPhone (Safari):
+                            </strong>
+                            <ol style="margin:0;padding-left:20px;font-size:12.5px;color:#475569;line-height:1.7">
+                                <li>Buka website ini di browser <strong>Safari</strong>.</li>
+                                <li>Ketuk tombol <strong>Bagikan (Share)</strong> <i class="fas fa-share-square" style="color:#0284c7"></i> (ikon kotak dengan panah ke atas di bagian bawah layar).</li>
+                                <li>Gulir ke bawah, lalu ketuk pilihan <strong>"Tambah ke Layar Utama" (Add to Home Screen)</strong> <i class="fas fa-plus-square" style="color:#10b981"></i>.</li>
+                                <li>Ketuk <strong>"Tambah" (Add)</strong> di pojok kanan atas. Selesai!</li>
+                            </ol>
+                        </div>
+                    ` : `
+                        <!-- Panduan Android / Chrome -->
+                        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:12px">
+                            <strong style="color:#0f172a;font-size:13px;display:block;margin-bottom:8px">
+                                <i class="fab fa-android" style="font-size:16px;color:#10b981;margin-right:4px"></i> Petunjuk untuk Pengguna Android (Chrome):
+                            </strong>
+                            <ol style="margin:0;padding-left:20px;font-size:12.5px;color:#475569;line-height:1.7">
+                                <li>Ketuk tombol <strong>titik tiga (⋮)</strong> di pojok kanan atas browser Google Chrome.</li>
+                                <li>Pilih menu <strong>"Install aplikasi"</strong> atau <strong>"Tambahkan ke Layar Utama"</strong>.</li>
+                                <li>Ketuk <strong>"Install"</strong> pada jendela konfirmasi.</li>
+                                <li>Ikon SIKAWAS akan langsung muncul di menu dan layar depan HP Anda persis seperti aplikasi APK biasa!</li>
+                            </ol>
+                        </div>
+                    `}
+
+                    <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:12px;font-size:12px;color:#065f46;line-height:1.5">
+                        <i class="fas fa-check-circle" style="color:#059669;margin-right:4px"></i>
+                        <strong>Keuntungan Memasang Aplikasi:</strong><br>
+                        • Sekali login, Anda <strong>tidak perlu login lagi</strong> setiap kali membuka aplikasi.<br>
+                        • Formulir dan GPS dapat dibuka dan digunakan walau <strong>tidak ada jaringan internet</strong> di tengah hutan.
+                    </div>
+                </div>
+
+                <div style="padding:14px 20px;border-top:1px solid #e2e8f0;background:#f8fafc;display:flex;justify-content:flex-end">
+                    <button onclick="document.getElementById('modalPwaInstallGuide').style.display='none'" style="background:#1a7a3f;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">
+                        Mengerti, Tutup
+                    </button>
+                </div>
+            </div>
+        `;
+
+        modal.style.display = 'flex';
+    }
+
     // Inisialisasi awal saat script dimuat
     document.addEventListener('DOMContentLoaded', () => {
         setupNetworkIndicator();
         updateBadgeCount();
+        setupInstallPrompt();
 
         // Daftarkan Service Worker
         if ('serviceWorker' in navigator) {
@@ -467,6 +673,9 @@ const SikawasOffline = (function () {
         syncAllReports,
         updateBadgeCount,
         showToast,
-        openOfflineReportsModal: renderOfflineReportsModal
+        openOfflineReportsModal: renderOfflineReportsModal,
+        promptInstall,
+        showInstallGuideModal,
+        dismissInstallBanner
     };
 })();

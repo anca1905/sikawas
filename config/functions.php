@@ -3,9 +3,106 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+define('AUTH_SECRET_KEY', 'sikawas_secret_key_kolaka_2026_secure');
+
+function setRememberMe($userId, $role, $username, $passwordHash)
+{
+    $expiry = time() + (86400 * 365); // 1 tahun
+    $signature = hash_hmac('sha256', $userId . '|' . $role . '|' . $expiry . '|' . $passwordHash, AUTH_SECRET_KEY);
+    $payload = base64_encode(json_encode([
+        'id'        => $userId,
+        'role'      => $role,
+        'username'  => $username,
+        'expiry'    => $expiry,
+        'signature' => $signature
+    ]));
+
+    setcookie('sikawas_remember', $payload, [
+        'expires'  => $expiry,
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
+}
+
+function clearRememberMe()
+{
+    setcookie('sikawas_remember', '', [
+        'expires'  => time() - 3600,
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
+}
+
+function checkRememberMe()
+{
+    if (empty($_COOKIE['sikawas_remember'])) {
+        return false;
+    }
+
+    try {
+        $raw = base64_decode($_COOKIE['sikawas_remember']);
+        if (!$raw) return false;
+        
+        $data = json_decode($raw, true);
+        if (!$data || empty($data['id']) || empty($data['role']) || empty($data['expiry']) || empty($data['signature'])) {
+            return false;
+        }
+
+        if (time() > $data['expiry']) {
+            clearRememberMe();
+            return false;
+        }
+
+        $roles = [
+            'admin'      => ['table' => 'admin',        'idCol' => 'id_admin'],
+            'polisi'     => ['table' => 'polisi_hutan', 'idCol' => 'id_polisi'],
+            'pimpinan'   => ['table' => 'pimpinan',     'idCol' => 'id_pimpinan'],
+            'masyarakat' => ['table' => 'masyarakat',   'idCol' => 'id_user'],
+        ];
+
+        $roleKey = $data['role'];
+        if (!isset($roles[$roleKey])) {
+            return false;
+        }
+
+        $conf = $roles[$roleKey];
+        $db = getDB();
+        $stmt = $db->prepare("SELECT * FROM {$conf['table']} WHERE {$conf['idCol']} = ? LIMIT 1");
+        $stmt->execute([(int)$data['id']]);
+        $user = $stmt->fetch();
+
+        if (!$user) {
+            clearRememberMe();
+            return false;
+        }
+
+        $expectedSig = hash_hmac('sha256', $user[$conf['idCol']] . '|' . $roleKey . '|' . $data['expiry'] . '|' . $user['password'], AUTH_SECRET_KEY);
+        if (!hash_equals($expectedSig, $data['signature'])) {
+            clearRememberMe();
+            return false;
+        }
+
+        // Pulihkan session secara otomatis
+        $_SESSION['user_id']  = $user[$conf['idCol']];
+        $_SESSION['role']     = $roleKey;
+        $_SESSION['username'] = $user['username'];
+        $_SESSION['nama']     = $user['nama'];
+        $_SESSION['foto']     = $user['foto'] ?? null;
+
+        return true;
+    } catch (Exception $e) {
+        return false;
+    }
+}
+
 function isLoggedIn()
 {
-    return isset($_SESSION['user_id']) && isset($_SESSION['role']);
+    if (isset($_SESSION['user_id']) && isset($_SESSION['role'])) {
+        return true;
+    }
+    return checkRememberMe();
 }
 
 function requireLogin($role = null)

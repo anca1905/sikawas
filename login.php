@@ -38,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['username'] = $user['username'];
                 $_SESSION['nama']     = $user['nama'];
                 $_SESSION['foto']     = $user['foto'] ?? null;
+                setRememberMe($user[$conf['idCol']], $roleKey, $user['username'], $user['password']);
                 $authenticated = true;
                 redirect(BASE_URL . $conf['dest']);
             }
@@ -136,6 +137,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <button type="submit" class="btn-auth">
                             <i class="fas fa-sign-in-alt"></i> &nbsp;MASUK KE SISTEM
                         </button>
+
+                        <div style="text-align:center;margin-top:14px;padding-top:12px;border-top:1px dashed #e2e8f0">
+                            <a href="javascript:void(0)" onclick="SikawasOffline.promptInstall()" style="font-size:12px;color:#1a7a3f;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:6px">
+                                <i class="fas fa-mobile-alt"></i> 📲 Pasang Aplikasi di HP (Bisa Offline)
+                            </a>
+                        </div>
                     </form>
                 </div>
 
@@ -169,6 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ic.className = pw.type === 'password' ? 'fas fa-eye' : 'fas fa-eye-slash';
         }
     </script>
+    <script src="assets/js/offline-engine.js"></script>
 </body>
 
 </html>

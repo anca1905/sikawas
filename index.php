@@ -1098,6 +1098,7 @@ $totalSelesai = count(array_filter($laporanKejadian, fn($l) => $l['status'] === 
                 <a href="#tentang" onclick="document.getElementById('navLinks').classList.remove('show')">Tentang</a>
                 <a href="#fitur" onclick="document.getElementById('navLinks').classList.remove('show')">Fitur</a>
                 <a href="#pengguna" onclick="document.getElementById('navLinks').classList.remove('show')">Pengguna</a>
+                <a href="javascript:void(0)" onclick="document.getElementById('navLinks').classList.remove('show');SikawasOffline.promptInstall()" style="color:#2ecc71;font-weight:700"><i class="fas fa-download"></i> Pasang Aplikasi</a>
                 <a href="register.php"><i class="fas fa-user-plus"></i> Daftar</a>
                 <a href="login.php" class="btn-login"><i class="fas fa-sign-in-alt"></i> Masuk</a>
             </div>
@@ -1116,6 +1117,7 @@ $totalSelesai = count(array_filter($laporanKejadian, fn($l) => $l['status'] === 
                 </p>
                 <div class="hero-btns">
                     <a href="register.php" class="btn-hero-primary"><i class="fas fa-file-alt"></i> Buat Laporan Sekarang</a>
+                    <a href="javascript:void(0)" onclick="SikawasOffline.promptInstall()" class="btn-hero-secondary" style="background:#059669;border-color:#059669;color:#fff"><i class="fas fa-mobile-alt"></i> Pasang di HP (Offline Mode)</a>
                     <a href="#laporan-kejadian" class="btn-hero-secondary" style="border-color:#AED6F1;background:rgba(255,255,255,0.15)"><i class="fas fa-map-marked-alt"></i> Cek Kejadian Terlaporkan</a>
                     <a href="#tentang" class="btn-hero-secondary"><i class="fas fa-info-circle"></i> Pelajari Lebih Lanjut</a>
                 </div>
@@ -1528,15 +1530,7 @@ $totalSelesai = count(array_filter($laporanKejadian, fn($l) => $l['status'] === 
             }
         }
     </script>
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js')
-                    .then(reg => console.log('SIKAWAS SW registered:', reg.scope))
-                    .catch(err => console.log('SIKAWAS SW reg failed:', err));
-            });
-        }
-    </script>
+    <script src="assets/js/offline-engine.js"></script>
 </body>
 
 </html>
