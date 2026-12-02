@@ -651,11 +651,20 @@ const SikawasOffline = (function () {
         updateBadgeCount();
         setupInstallPrompt();
 
-        // Daftarkan Service Worker
+        // Daftarkan Service Worker & paksa update jika ada versi baru
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js')
-                .then(reg => console.log('[PWA] Service Worker aktif:', reg.scope))
+            navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+                .then(reg => {
+                    console.log('[PWA] Service Worker aktif:', reg.scope);
+                    reg.update().catch(() => {});
+                })
                 .catch(err => console.warn('[PWA] Service Worker gagal didaftarkan:', err));
+
+            navigator.serviceWorker.ready.then(reg => {
+                if (navigator.onLine && window.location.pathname.includes('/pages/masyarakat/') && reg.active) {
+                    reg.active.postMessage({ type: 'WARM_MASYARAKAT_CACHE' });
+                }
+            });
         }
 
         // Cek sinkronisasi otomatis jika saat awal load sudah ada internet

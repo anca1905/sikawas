@@ -512,33 +512,46 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
         // Inisialisasi Peta Leaflet Berpusat di Kabupaten Kolaka
         const defaultLat = -4.0500;
         const defaultLng = 121.6100;
-        const map = L.map('map', {
-            maxBounds: [
-                [-5.10, 120.60],
-                [-3.20, 122.30]
-            ],
-            minZoom: 8
-        }).setView([defaultLat, defaultLng], 10);
+        let map = null;
+        let marker = null;
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '© OpenStreetMap'
-        }).addTo(map);
+        if (typeof L !== 'undefined') {
+            map = L.map('map', {
+                maxBounds: [
+                    [-5.10, 120.60],
+                    [-3.20, 122.30]
+                ],
+                minZoom: 8
+            }).setView([defaultLat, defaultLng], 10);
 
-        // Garis batas area diperbolehkan (Kabupaten Kolaka)
-        const kolakaArea = L.rectangle([
-            [-4.65, 121.10],
-            [-3.60, 121.85]
-        ], {
-            color: '#1a7a3f',
-            weight: 2,
-            dashArray: '5, 5',
-            fillColor: '#1a7a3f',
-            fillOpacity: 0.05
-        }).addTo(map);
-        kolakaArea.bindTooltip('Batas Wilayah Pelaporan: Kab. Kolaka', { sticky: true });
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
 
-        let marker;
+            // Garis batas area diperbolehkan (Kabupaten Kolaka)
+            const kolakaArea = L.rectangle([
+                [-4.65, 121.10],
+                [-3.60, 121.85]
+            ], {
+                color: '#1a7a3f',
+                weight: 2,
+                dashArray: '5, 5',
+                fillColor: '#1a7a3f',
+                fillOpacity: 0.05
+            }).addTo(map);
+            kolakaArea.bindTooltip('Batas Wilayah Pelaporan: Kab. Kolaka', { sticky: true });
+
+            // Klik pada Peta untuk menandai titik kejadian
+            map.on('click', function(e) {
+                setTitikKejadian(e.latlng.lat, e.latlng.lng);
+            });
+        } else {
+            const mapEl = document.getElementById('map');
+            if (mapEl) {
+                mapEl.innerHTML = '<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;background:#f8fafc;color:#475569"><i class="fas fa-satellite-dish" style="font-size:32px;color:#1a7a3f;margin-bottom:10px"></i><strong>Mode Peta Offline</strong><span style="font-size:12px;margin-top:4px">Gambar peta tidak dimuat tanpa internet, namun tombol <b>Gunakan Lokasi Saat Ini (GPS)</b> di atas tetap berfungsi mengunci koordinat satelit HP Anda.</span></div>';
+            }
+        }
 
         function setTitikKejadian(lat, lng, zoomLevel = null) {
             const statusEl = document.getElementById('searchStatus');
@@ -554,7 +567,7 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
 
                 document.getElementById('latitude').value = '';
                 document.getElementById('longitude').value = '';
-                if (marker) {
+                if (marker && map) {
                     map.removeLayer(marker);
                     marker = null;
                 }
@@ -564,16 +577,18 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
             document.getElementById('latitude').value = lat.toFixed(6);
             document.getElementById('longitude').value = lng.toFixed(6);
 
-            if (marker) {
-                marker.setLatLng([lat, lng]);
-            } else {
-                marker = L.marker([lat, lng]).addTo(map);
-            }
+            if (map && typeof L !== 'undefined') {
+                if (marker) {
+                    marker.setLatLng([lat, lng]);
+                } else {
+                    marker = L.marker([lat, lng]).addTo(map);
+                }
 
-            marker.bindPopup(`<b>Titik Laporan (Kab. Kolaka)</b><br>Lat: ${lat.toFixed(6)}<br>Lng: ${lng.toFixed(6)}`).openPopup();
+                marker.bindPopup(`<b>Titik Laporan (Kab. Kolaka)</b><br>Lat: ${lat.toFixed(6)}<br>Lng: ${lng.toFixed(6)}`).openPopup();
 
-            if (zoomLevel) {
-                map.flyTo([lat, lng], zoomLevel, { duration: 1.2 });
+                if (zoomLevel) {
+                    map.flyTo([lat, lng], zoomLevel, { duration: 1.2 });
+                }
             }
 
             statusEl.style.display = 'block';
@@ -597,11 +612,6 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
 
             return true;
         }
-
-        // Klik pada Peta untuk menandai titik kejadian
-        map.on('click', function(e) {
-            setTitikKejadian(e.latlng.lat, e.latlng.lng);
-        });
 
         // Fitur Cari Lokasi di Wilayah Kolaka
         function cariLokasi() {
@@ -633,7 +643,7 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
                             return;
                         }
 
-                        map.flyTo([lat, lon], 14, { duration: 1.5 });
+                        if (map) map.flyTo([lat, lon], 14, { duration: 1.5 });
                         setTitikKejadian(lat, lon);
                     } else {
                         statusEl.style.background = '#fef2f2';
@@ -811,7 +821,7 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
                 removeFoto();
                 document.getElementById('latitude').value = '';
                 document.getElementById('longitude').value = '';
-                if (marker) {
+                if (marker && map) {
                     map.removeLayer(marker);
                     marker = null;
                 }
