@@ -173,21 +173,25 @@ function uploadFoto($file, $subfolder = 'uploads')
 {
     if (!$file || $file['error'] !== UPLOAD_ERR_OK) return null;
     $allowedExts  = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-    $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    $allowedTypes = ['image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/gif', 'image/webp'];
 
     $ext = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
     if (!in_array($ext, $allowedExts)) return null;
-
-    if (!empty($file['type']) && !in_array(strtolower($file['type']), $allowedTypes)) return null;
-    if ($file['size'] > 5 * 1024 * 1024) return null; // 5MB
 
     // Validasi apakah benar-benar file gambar asli (bukan dokumen/PDF yang diganti ekstensi)
     $checkImg = @getimagesize($file['tmp_name']);
     if ($checkImg === false) return null;
 
+    if (!empty($file['type']) && $file['type'] !== 'application/octet-stream' && !in_array(strtolower($file['type']), $allowedTypes)) {
+        // Fallback: jika browser mengirim mime type non-standar tapi getimagesize valid
+        $detectedMime = $checkImg['mime'] ?? '';
+        if (!in_array(strtolower($detectedMime), $allowedTypes)) return null;
+    }
+    if ($file['size'] > 5 * 1024 * 1024) return null; // 5MB
+
     $filename = uniqid('foto_') . '.' . $ext;
     $uploadDir = ROOT_PATH . $subfolder . '/';
-    if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+    if (!is_dir($uploadDir)) @mkdir($uploadDir, 0775, true);
     $moved = false;
     if (is_uploaded_file($file['tmp_name'])) {
         $moved = @move_uploaded_file($file['tmp_name'], $uploadDir . $filename);
