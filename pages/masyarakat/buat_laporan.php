@@ -324,22 +324,28 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
 
                                     <!-- Koordinat Terisi Otomatis -->
                                     <div class="map-coords-bar">
+                                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                                            <span style="font-size:11px;font-weight:700;color:#334155"><i class="fas fa-crosshairs" style="color:#1a7a3f"></i> Koordinat Titik Lokasi</span>
+                                            <button type="button" class="toggle-btn" id="btnToggleKoordinat" onclick="toggleManualKoordinat()">
+                                                <i class="fas fa-pen"></i> <span>Edit Manual</span>
+                                            </button>
+                                        </div>
                                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px">
                                             <div>
                                                 <label class="form-label" style="font-size:11px;font-weight:600;color:#475569;margin-bottom:3px">
-                                                    <i class="fas fa-map-pin" style="color:#ef4444"></i> Latitude (Otomatis)
+                                                    <i class="fas fa-map-pin" style="color:#ef4444"></i> Latitude
                                                 </label>
-                                                <input type="text" name="latitude" id="latitude" class="form-control" readonly placeholder="-4.xxxxxx" style="background:#fff;font-weight:600;font-size:12px" value="<?= sanitize($_POST['latitude'] ?? '') ?>">
+                                                <input type="text" name="latitude" id="latitude" class="form-control" readonly placeholder="-4.xxxxxx" style="background:#fff;font-weight:600;font-size:12px" value="<?= sanitize($_POST['latitude'] ?? '') ?>" onchange="onManualKoordinatChange()">
                                             </div>
                                             <div>
                                                 <label class="form-label" style="font-size:11px;font-weight:600;color:#475569;margin-bottom:3px">
-                                                    <i class="fas fa-map-pin" style="color:#ef4444"></i> Longitude (Otomatis)
+                                                    <i class="fas fa-map-pin" style="color:#ef4444"></i> Longitude
                                                 </label>
-                                                <input type="text" name="longitude" id="longitude" class="form-control" readonly placeholder="121.xxxxxx" style="background:#fff;font-weight:600;font-size:12px" value="<?= sanitize($_POST['longitude'] ?? '') ?>">
+                                                <input type="text" name="longitude" id="longitude" class="form-control" readonly placeholder="121.xxxxxx" style="background:#fff;font-weight:600;font-size:12px" value="<?= sanitize($_POST['longitude'] ?? '') ?>" onchange="onManualKoordinatChange()">
                                             </div>
                                         </div>
                                         <div style="font-size:11px;color:#64748b;display:flex;align-items:center;gap:6px">
-                                            <i class="fas fa-info-circle" style="color:#0284c7"></i> Cari lokasi, klik titik lokasi pada peta, atau klik <strong>Gunakan Lokasi Saat Ini</strong> untuk mengisi koordinat otomatis.
+                                            <i class="fas fa-info-circle" style="color:#0284c7"></i> Klik area peta (kotak garis hijau), gunakan tombol <strong>Gunakan Lokasi Saat Ini</strong>, atau tekan <strong>Edit Manual</strong> jika sinyal GPS terhalang.
                                         </div>
                                     </div>
                                 </div>
@@ -608,6 +614,15 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
             document.getElementById('latitude').value = lat.toFixed(6);
             document.getElementById('longitude').value = lng.toFixed(6);
 
+            // Simpan koordinat valid Kolaka ke localStorage sebagai cadangan saat sinyal GPS hilang
+            try {
+                localStorage.setItem('sikawas_last_gps', JSON.stringify({
+                    lat: lat,
+                    lng: lng,
+                    savedAt: Date.now()
+                }));
+            } catch (e) {}
+
             if (map && typeof L !== 'undefined') {
                 if (marker) {
                     marker.setLatLng([lat, lng]);
@@ -690,7 +705,53 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
                 });
         }
 
-        // Fitur Gunakan Lokasi Saat Ini (GPS Geolocation)
+        // Toggle Edit Koordinat Manual
+        function toggleManualKoordinat(forceEnable = null) {
+            const latInput = document.getElementById('latitude');
+            const lngInput = document.getElementById('longitude');
+            const btn = document.getElementById('btnToggleKoordinat');
+            const shouldEnable = (forceEnable !== null) ? forceEnable : latInput.readOnly;
+
+            if (shouldEnable) {
+                latInput.readOnly = false;
+                lngInput.readOnly = false;
+                latInput.style.background = '#fffbeb';
+                lngInput.style.background = '#fffbeb';
+                btn.classList.add('active');
+                btn.innerHTML = '<i class="fas fa-lock"></i> <span>Kunci Input</span>';
+                latInput.focus();
+            } else {
+                latInput.readOnly = true;
+                lngInput.readOnly = true;
+                latInput.style.background = '#fff';
+                lngInput.style.background = '#fff';
+                btn.classList.remove('active');
+                btn.innerHTML = '<i class="fas fa-pen"></i> <span>Edit Manual</span>';
+            }
+        }
+
+        function onManualKoordinatChange() {
+            const lat = parseFloat(document.getElementById('latitude').value);
+            const lng = parseFloat(document.getElementById('longitude').value);
+            if (!isNaN(lat) && !isNaN(lng)) {
+                setTitikKejadian(lat, lng, 14);
+            }
+        }
+
+        function pakaiLokasiTerakhir() {
+            try {
+                const raw = localStorage.getItem('sikawas_last_gps');
+                if (!raw) return false;
+                const saved = JSON.parse(raw);
+                if (saved && typeof saved.lat === 'number' && typeof saved.lng === 'number' && isInsideKolaka(saved.lat, saved.lng)) {
+                    setTitikKejadian(saved.lat, saved.lng, 15);
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        // Fitur Gunakan Lokasi Saat Ini (GPS Geolocation dengan 3 Tahap Anti-Timeout)
         function gunakanLokasiSaatIni() {
             if (!navigator.geolocation) {
                 alert('Browser Anda tidak mendukung fitur deteksi lokasi (Geolocation).');
@@ -701,39 +762,111 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
             statusEl.style.display = 'block';
             statusEl.style.background = '#eff6ff';
             statusEl.style.borderColor = '#bfdbfe';
-            statusEl.innerHTML = `<span style="color:#1d4ed8"><i class="fas fa-spinner fa-spin"></i> Mendeteksi koordinat GPS lokasi Anda saat ini...</span>`;
+            statusEl.innerHTML = `<span style="color:#1d4ed8"><i class="fas fa-spinner fa-spin"></i> Mencari sinyal satelit GPS perangkat Anda... (Mohon tunggu)</span>`;
 
-            navigator.geolocation.getCurrentPosition(
-                function(pos) {
-                    const lat = pos.coords.latitude;
-                    const lng = pos.coords.longitude;
+            function handleSuccess(pos) {
+                const lat = pos.coords.latitude;
+                const lng = pos.coords.longitude;
 
-                    if (!isInsideKolaka(lat, lng)) {
-                        statusEl.style.background = '#fef2f2';
-                        statusEl.style.borderColor = '#fecaca';
-                        statusEl.innerHTML = `<span style="color:#dc2626"><i class="fas fa-ban"></i> <strong>Lokasi GPS Di Luar Wilayah:</strong> Koordinat perangkat Anda (${lat.toFixed(4)}, ${lng.toFixed(4)}) terdeteksi di luar wilayah Kabupaten Kolaka. Sistem pelaporan ini khusus untuk Kabupaten Kolaka.</span>`;
-                        alert('Lokasi GPS Anda saat ini terdeteksi di luar wilayah Kabupaten Kolaka. Laporan hanya dapat dibuat untuk wilayah Kabupaten Kolaka. Silakan pilih titik lokasi secara manual pada peta.');
-                        return;
-                    }
-
-                    setTitikKejadian(lat, lng, 16);
-                },
-                function(err) {
-                    let errMsg = 'Tidak dapat mengambil lokasi Anda saat ini.';
-                    if (err.code === err.PERMISSION_DENIED) {
-                        errMsg = 'Izin akses lokasi ditolak oleh browser. Mohon aktifkan izin lokasi.';
-                    } else if (err.code === err.POSITION_UNAVAILABLE) {
-                        errMsg = 'Informasi lokasi perangkat tidak tersedia.';
-                    } else if (err.code === err.TIMEOUT) {
-                        errMsg = 'Permintaan deteksi lokasi habis waktu.';
-                    }
+                if (!isInsideKolaka(lat, lng)) {
                     statusEl.style.background = '#fef2f2';
                     statusEl.style.borderColor = '#fecaca';
-                    statusEl.innerHTML = `<span style="color:#dc2626"><i class="fas fa-exclamation-triangle"></i> ${errMsg}</span>`;
+                    statusEl.innerHTML = `<span style="color:#dc2626"><i class="fas fa-ban"></i> <strong>Lokasi GPS Di Luar Wilayah:</strong> Koordinat perangkat Anda (${lat.toFixed(4)}, ${lng.toFixed(4)}) terdeteksi di luar wilayah Kabupaten Kolaka. Sistem pelaporan ini khusus untuk Kabupaten Kolaka.</span>`;
+                    alert('Lokasi GPS Anda saat ini terdeteksi di luar wilayah Kabupaten Kolaka. Laporan hanya dapat dibuat untuk wilayah Kabupaten Kolaka. Silakan pilih titik lokasi secara manual pada peta.');
+                    return;
+                }
+
+                setTitikKejadian(lat, lng, 16);
+            }
+
+            function showFinalError(err) {
+                let errMsg = 'Tidak dapat mengambil sinyal GPS secara otomatis.';
+                if (err.code === err.PERMISSION_DENIED) {
+                    errMsg = 'Izin akses lokasi ditolak oleh browser. Mohon aktifkan GPS & izin lokasi di pengaturan HP.';
+                } else if (err.code === err.POSITION_UNAVAILABLE) {
+                    errMsg = 'Sinyal satelit GPS tidak terjangkau (kemungkinan berada di dalam ruangan atau tertutup kanopi lebat).';
+                } else if (err.code === err.TIMEOUT) {
+                    errMsg = 'Sinyal GPS satelit lambat/habis waktu (sering terjadi di dalam ruangan atau Mode Pesawat).';
+                }
+
+                let extraActions = `
+                    <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">
+                        <button type="button" onclick="gunakanLokasiSaatIni()" style="background:#1d4ed8;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer">
+                            <i class="fas fa-redo"></i> Coba Lagi
+                        </button>
+                        <button type="button" onclick="toggleManualKoordinat(true)" style="background:#f59e0b;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer">
+                            <i class="fas fa-pen"></i> Isi Koordinat Manual
+                        </button>
+                `;
+
+                try {
+                    const raw = localStorage.getItem('sikawas_last_gps');
+                    if (raw) {
+                        const saved = JSON.parse(raw);
+                        if (saved && isInsideKolaka(saved.lat, saved.lng)) {
+                            extraActions += `
+                                <button type="button" onclick="pakaiLokasiTerakhir()" style="background:#059669;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer">
+                                    <i class="fas fa-history"></i> Pakai Lokasi Terakhir (${saved.lat.toFixed(4)}, ${saved.lng.toFixed(4)})
+                                </button>
+                            `;
+                        }
+                    }
+                } catch (e) {}
+
+                extraActions += `</div>
+                    <div style="margin-top:6px;font-size:11px;color:#7f1d1d">
+                        Tips: Di luar ruangan tunggu sebentar agar GPS satelit mengunci, atau ketuk langsung kotak garis putus-putus hijau pada peta di bawah.
+                    </div>`;
+
+                statusEl.style.background = '#fef2f2';
+                statusEl.style.borderColor = '#fecaca';
+                statusEl.innerHTML = `<span style="color:#dc2626"><i class="fas fa-exclamation-triangle"></i> ${errMsg}</span>${extraActions}`;
+            }
+
+            // Tahap 1: Akurasi tinggi + boleh gunakan cache GPS 2 menit terakhir (timeout 20 detik)
+            navigator.geolocation.getCurrentPosition(
+                handleSuccess,
+                function(err) {
+                    if (err.code === err.PERMISSION_DENIED) {
+                        showFinalError(err);
+                        return;
+                    }
+                    // Tahap 2: Fallback otomatis ke mode standar / cache GPS perangkat hingga 15 menit terakhir
+                    statusEl.innerHTML = `<span style="color:#1d4ed8"><i class="fas fa-spinner fa-spin"></i> Sinyal satelit lemah, mencoba ambil lokasi cadangan perangkat...</span>`;
+                    navigator.geolocation.getCurrentPosition(
+                        handleSuccess,
+                        function(err2) {
+                            showFinalError(err2);
+                        },
+                        { enableHighAccuracy: false, timeout: 15000, maximumAge: 900000 }
+                    );
                 },
-                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                { enableHighAccuracy: true, timeout: 20000, maximumAge: 120000 }
             );
         }
+
+        // Pre-warm GPS diam-diam saat halaman dibuka agar koordinat terakhir siap di memori HP
+        document.addEventListener('DOMContentLoaded', () => {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        const lat = pos.coords.latitude;
+                        const lng = pos.coords.longitude;
+                        if (isInsideKolaka(lat, lng)) {
+                            try {
+                                localStorage.setItem('sikawas_last_gps', JSON.stringify({
+                                    lat: lat,
+                                    lng: lng,
+                                    savedAt: Date.now()
+                                }));
+                            } catch (e) {}
+                        }
+                    },
+                    () => {},
+                    { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
+                );
+            }
+        });
 
         // Validasi Form Submit untuk Pembatasan Wilayah Kolaka
         function validateLokasiKolaka(e) {
