@@ -656,6 +656,15 @@ const SikawasOffline = (function () {
 
         // Daftarkan Service Worker & paksa update jika ada versi baru
         if ('serviceWorker' in navigator) {
+            const hadController = !!navigator.serviceWorker.controller;
+            let refreshing = false;
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (hadController && !refreshing) {
+                    refreshing = true;
+                    window.location.reload();
+                }
+            });
+
             navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
                 .then(reg => {
                     console.log('[PWA] Service Worker aktif:', reg.scope);
