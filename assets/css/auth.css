@@ -4,7 +4,18 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700&display=swap');
 
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
 body {
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+    background: #EAF0FA;
     font-family: 'Source Sans 3', 'Segoe UI', Tahoma, sans-serif;
 }
 
@@ -35,7 +46,8 @@ body {
     align-items: center;
     justify-content: center;
     gap: 16px;
-    max-width: 500px;
+    width: 100%;
+    max-width: 640px;
     margin: 0 auto;
     padding: 0 20px;
 }
@@ -53,6 +65,11 @@ body {
     flex-shrink: 0;
 }
 
+.auth-govt-header .header-text {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .auth-govt-header .header-text h1 {
     font-size: 13px;
     font-weight: 700;
@@ -60,12 +77,16 @@ body {
     text-transform: uppercase;
     letter-spacing: 0.5px;
     line-height: 1.3;
+    margin: 0;
+    word-wrap: break-word;
 }
 
 .auth-govt-header .header-text p {
-    font-size: 10px;
-    color: rgba(255, 255, 255, 0.55);
-    margin-top: 2px;
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.72);
+    margin: 3px 0 0 0;
+    line-height: 1.35;
+    word-wrap: break-word;
 }
 
 /* MAIN BODY */
@@ -201,7 +222,8 @@ body {
 }
 
 .auth-card-body .input-group .form-control {
-    padding-left: 32px;
+    padding-left: 34px;
+    padding-right: 36px;
 }
 
 .toggle-pw {
