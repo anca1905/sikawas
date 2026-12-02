@@ -1,8 +1,8 @@
 // SIKAWAS Service Worker - Progressive Web App & Offline-First Engine
-// Version: sikawas-pwa-v2.0.2
+// Version: sikawas-pwa-v2.0.3
 
-const CACHE_NAME = 'sikawas-cache-v2.0.2';
-const DYNAMIC_CACHE = 'sikawas-dynamic-v2.0.2';
+const CACHE_NAME = 'sikawas-cache-v2.0.3';
+const DYNAMIC_CACHE = 'sikawas-dynamic-v2.0.3';
 
 // Hanya pre-cache aset publik yang tidak pernah redirect (anti cache-poisoning ERR_FAILED)
 const PRECACHE_ASSETS = [

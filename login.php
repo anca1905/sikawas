@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="garuda-badge"><span>🌿</span></div>
             <div class="header-text">
                 <h1>Sistem Informasi Pelaporan Kejahatan Lingkungan</h1>
-                <p>Kawasan Hutan — Kementerian Lingkungan Hidup dan Kehutanan</p>
+                <p>Kawasan Hutan — Kesatuan Pengelolaan Hutan Mekongga Selatan</p>
             </div>
         </div>
     </div>
@@ -165,7 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <!-- Bottom bar -->
     <div class="auth-footer-bar">
         &copy; <?= date('Y') ?> SIKAWAS — Sistem Informasi Pelaporan Kejahatan Lingkungan di Kawasan Hutan
-        &nbsp;|&nbsp; Kementerian Lingkungan Hidup dan Kehutanan
+        &nbsp;|&nbsp; Kesatuan Pengelolaan Hutan Mekongga Selatan
     </div>
 
     <script>
