@@ -176,8 +176,11 @@ const SikawasOffline = (function () {
 
         if (successCount > 0) {
             showToast(`✅ ${successCount} laporan offline berhasil disinkronkan ke database server!`, 'success', 6000);
-            // Jika ada modal terbuka, refresh
-            renderOfflineReportsModal();
+            // Jika modal sedang terbuka, refresh isinya tanpa memaksa buka modal
+            const modalEl = document.getElementById('modalOfflineReports');
+            if (modalEl && modalEl.style.display === 'flex') {
+                renderOfflineReportsModal();
+            }
             // Jika berada di halaman riwayat, reload untuk tampilkan data terbaru
             if (window.location.pathname.includes('riwayat_laporan.php')) {
                 setTimeout(() => window.location.reload(), 1500);

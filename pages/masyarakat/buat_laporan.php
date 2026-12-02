@@ -388,14 +388,33 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
+        // Simpan cache Base64 foto segera saat dipilih (anti NotReadableError / content:// URI kadaluarsa di Android)
+        window._cachedOfflineFoto = null;
+
+        function getNormalizedImageName(file) {
+            const allowedExts = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+            const rawName = (file && file.name) ? file.name : 'foto_laporan.jpg';
+            const parts = rawName.split('.');
+            const ext = parts.length > 1 ? parts.pop().toLowerCase() : '';
+            if (allowedExts.includes(ext)) return rawName;
+            const mimeMap = {
+                'image/png': 'png',
+                'image/gif': 'gif',
+                'image/webp': 'webp'
+            };
+            const fallbackExt = mimeMap[(file && file.type) ? file.type.toLowerCase() : ''] || 'jpg';
+            return rawName.replace(/[^a-zA-Z0-9_-]/g, '_') + '.' + fallbackExt;
+        }
+
         // Preview Foto Upload
         function previewFoto(input) {
             const file = input.files[0];
             if (!file) return;
 
             const allowedExts = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-            const ext = file.name.split('.').pop().toLowerCase();
-            const isImage = file.type.startsWith('image/') && allowedExts.includes(ext);
+            const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+            const mime = (file.type || '').toLowerCase();
+            const isImage = (mime.startsWith('image/') || (!mime && allowedExts.includes(ext)) || allowedExts.includes(ext)) && !mime.includes('pdf');
 
             if (!isImage) {
                 alert('File yang dipilih bukan foto! Hanya file gambar (JPG, JPEG, PNG, GIF, WEBP) yang diperbolehkan. Dokumen seperti PDF tidak dapat diunggah.');
@@ -411,18 +430,30 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
 
             const reader = new FileReader();
             reader.onload = e => {
-                document.getElementById('previewImg').src = e.target.result;
+                const dataUrl = e.target.result;
+                window._cachedOfflineFoto = {
+                    base64: dataUrl,
+                    name: getNormalizedImageName(file),
+                    type: file.type || 'image/jpeg'
+                };
+                document.getElementById('previewImg').src = dataUrl;
                 document.getElementById('previewImg').style.display = 'block';
                 document.getElementById('removeBtn').style.display = 'block';
                 document.getElementById('uploadArea').style.border = '2px dashed #1a7a3f';
                 document.getElementById('uploadIcon').style.color = '#1a7a3f';
                 document.getElementById('uploadText').textContent = file.name;
             };
+            reader.onerror = () => {
+                alert('Gagal membaca file foto dari perangkat. Silakan pilih ulang foto dari galeri atau kamera.');
+                removeFoto();
+            };
             reader.readAsDataURL(file);
         }
 
         function removeFoto() {
+            window._cachedOfflineFoto = null;
             document.getElementById('fotoInput').value = '';
+            document.getElementById('previewImg').removeAttribute('src');
             document.getElementById('previewImg').style.display = 'none';
             document.getElementById('removeBtn').style.display = 'none';
             document.getElementById('uploadArea').style.border = '2px dashed #e2e8f0';
@@ -778,20 +809,45 @@ $hutanList = $db->query("SELECT * FROM jenis_kawasan_hutan ORDER BY nama_hutan")
 
                 const fotoInput = document.getElementById('fotoInput');
                 const fotoFile = (fotoInput && fotoInput.files.length > 0) ? fotoInput.files[0] : null;
+                const previewImgEl = document.getElementById('previewImg');
 
                 let fotoBase64 = null;
                 let fotoName = null;
                 let fotoType = null;
 
-                if (fotoFile) {
-                    fotoName = fotoFile.name;
-                    fotoType = fotoFile.type;
-                    fotoBase64 = await new Promise((resolve, reject) => {
-                        const reader = new FileReader();
-                        reader.onload = () => resolve(reader.result);
-                        reader.onerror = () => reject(new Error('Gagal membaca file foto'));
-                        reader.readAsDataURL(fotoFile);
-                    });
+                if (window._cachedOfflineFoto && window._cachedOfflineFoto.base64) {
+                    fotoBase64 = window._cachedOfflineFoto.base64;
+                    fotoName = window._cachedOfflineFoto.name;
+                    fotoType = window._cachedOfflineFoto.type;
+                } else if (previewImgEl && previewImgEl.src && previewImgEl.src.startsWith('data:image/')) {
+                    fotoBase64 = previewImgEl.src;
+                    fotoName = getNormalizedImageName(fotoFile);
+                    fotoType = (fotoFile && fotoFile.type) ? fotoFile.type : 'image/jpeg';
+                } else if (fotoFile) {
+                    fotoName = getNormalizedImageName(fotoFile);
+                    fotoType = fotoFile.type || 'image/jpeg';
+                    try {
+                        fotoBase64 = await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(reader.result);
+                            reader.onerror = () => reject(new Error('Gagal membaca file foto'));
+                            reader.readAsDataURL(fotoFile);
+                        });
+                    } catch (readErr) {
+                        // Fallback terakhir: salin gambar dari previewImg lewat canvas jika ada
+                        if (previewImgEl && previewImgEl.complete && previewImgEl.naturalWidth > 0) {
+                            const canvas = document.createElement('canvas');
+                            canvas.width = previewImgEl.naturalWidth;
+                            canvas.height = previewImgEl.naturalHeight;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(previewImgEl, 0, 0);
+                            fotoBase64 = canvas.toDataURL('image/jpeg', 0.9);
+                            fotoType = 'image/jpeg';
+                            fotoName = fotoName.replace(/\.[^.]+$/, '.jpg');
+                        } else {
+                            throw readErr;
+                        }
+                    }
                 }
 
                 const offlineData = {
